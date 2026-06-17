@@ -2,6 +2,7 @@ bits 64
 default rel
 
 global asm_strcat
+global asm_strcatw
 global convert_to_utf16
 global clear_buffer
 global exit
@@ -23,14 +24,38 @@ asm_strcat:
     jmp .trova_fine_dest
 
 .copia_loop:
-    mov al, [rdx]
-    mov [rcx], al
-    cmp al, 0               
+    mov r8b, [rdx]
+    mov [rcx], r8b
+    cmp r8b, 0               
     jz .fine                
     inc rcx                 
     inc rdx                 
     jmp .copia_loop
 
+.fine:
+    ret
+
+; asm_strcatw(wchar_t* dest, wchar_t* src)
+; Accetta: RCX = puntatore stringa destinazione, RDX = puntatore stringa sorgente
+; Ritorna: RAX = puntatore alla stringa destinazione
+asm_strcatw:
+    mov rax, rcx                ; Salva l'inizio di dest per il valore di ritorno
+
+.trova_fine_dest:
+    cmp word [rcx], 0
+    jz .copia_loop
+    add rcx, 2                  ; Avanza di 1 word
+    jmp .trova_fine_dest
+
+.copia_loop:
+    mov r8w, [rdx]              ; Legge 1 word nei 16 bit più bassi di r8
+    mov [rcx], r8w              ; Prende la word appena letta e la scrive nel buffer di destinazione
+    cmp r8w, 0                  ; Controlla se siamo arrivati a \0
+    jz .fine                
+    add rcx, 2                  ; Avanza di 1 word
+    add rdx, 2                  ; Avanza di 1 word
+    jmp .copia_loop
+    
 .fine:
     ret
 
