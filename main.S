@@ -19,7 +19,6 @@ extern GetProcessHeap
 extern HeapAlloc
 extern HeapFree
 extern UrlEscapeW
-extern stampa_buffer
 
 BUF_SIZE     equ 4096
 
@@ -79,17 +78,18 @@ _start:
     lea rsi, [read_buffer_utf16]    
     mov word [rsi + rax], 0         ; Trovo l'indirizzo del buffer in cui ho \r\n e li rimpiazzo con \0 (UTF-16)
 
-    mov qword [rsp+40], 0
+    mov qword [rsp+40], BUF_SIZE*2
 
     lea rcx, [read_buffer_utf16]
     xor rdx, rdx
     lea r8, [rsp+40]                ; Immagazzino il numero di caratteri necessari ritornati come errore da UrlEscapeW
-    mov r9d, 0x00002000
+    mov r9d, 0
     call UrlEscapeW                 ; Faccio la prima chiamata, necessaria per sapere il numero di byte necessari per il buffer
 
     call GetProcessHeap             ; Metto da parte l'handle per l'heap
     mov [heap_handle], rax
 
+    inc qword [rsp+40]
     mov rax, [rsp+40]               ; Prendo il numero di caratteri e lo moltiplico per 2 per ottenere i byte necessari in UTF-16
     shl rax, 1                      ; Bit-shifting -> 0000 0001 diventa 0000 0010 ossia viene moltiplicato per 2
     
@@ -97,6 +97,10 @@ _start:
     mov rdx, 0x00000008             ; HEAP_ZERO_MEMORY
     mov r8, rax
     call HeapAlloc
+
+    test rax, rax    
+    jz .errore_heap
+
     mov r14, rax
 
     lea rcx, [read_buffer_utf16]    ; Carico il buffer che ho letto dall'utente
@@ -134,15 +138,9 @@ _start:
 
     ; Aggiungo il messaggio codificato
 
-    mov rcx, r14
-    call stampa_buffer
-
     lea rcx, [url_buffer_utf16]
     mov rdx, r14
     call asm_strcatw
-
-    lea rcx, [url_buffer_utf16]
-    call stampa_buffer
 
     xor rcx, rcx
     lea rdx, [url_buffer_utf16]
@@ -161,6 +159,11 @@ _start:
     mov rcx, r12
     call exit
 
+
+.errore_heap:
+    call close_http
+    mov rcx, -1
+    call exit
 .tutto_ok:
     call close_http
     mov rcx, 0
