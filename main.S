@@ -13,6 +13,7 @@ extern convert_utf16_to_utf8
 extern exit
 extern init_http
 extern close_http
+extern get_chat_id_arg
 extern make_request
 extern CreateFileW
 extern GetFileSizeEx
@@ -39,13 +40,19 @@ section .bss
     url_buffer_utf16  resw BUF_SIZE
     read_buffer_utf16 resw BUF_SIZE
     read_buffer_utf8  resb BUF_SIZE*3
+    dynamic_chat_id   resb 64
     file_handle        resq 1
     heap_handle       resq 1
 section .text
 _start:
     push rbp
     mov rbp, rsp
-    sub rsp, 48
+    sub rsp, 64
+
+    lea rcx, [dynamic_chat_id]
+    lea rdx, [my_chat_id]
+    call get_chat_id_arg
+    mov r13, rax
 
     call init_http
 
@@ -142,7 +149,7 @@ _start:
     call asm_strcat
 
     lea rcx, [url_buffer_ascii]
-    lea rdx, [my_chat_id]
+    mov rdx, r13
     call asm_strcat
 
     lea rcx, [url_buffer_ascii]

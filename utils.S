@@ -6,10 +6,14 @@ global asm_strcatw
 global convert_to_utf16
 global convert_utf16_to_utf8
 global clear_buffer
+global get_chat_id_arg
 global exit
 extern MultiByteToWideChar
 extern WideCharToMultiByte
 extern ExitProcess
+extern GetCommandLineW
+extern CommandLineToArgvW
+extern LocalFree
 
 section .text
 
@@ -139,5 +143,67 @@ convert_utf16_to_utf8:
     pop r12
     pop r11
     pop r10
+    pop rbp
+    ret
+
+; get_chat_id_arg(char* dest_ascii, const char* default_chat_id)
+get_chat_id_arg:
+    push rbp
+    mov rbp, rsp
+    
+    push r12
+    push r13
+    push r14
+
+    sub rsp, 72             
+
+    mov r12, rcx            
+    mov r13, rdx            
+
+    call GetCommandLineW    
+    
+    mov rcx, rax            
+    lea rdx, [rsp + 64]
+    call CommandLineToArgvW 
+    
+    test rax, rax
+    jz .ritorna_default
+
+    mov r14, rax            
+    mov ecx, [rsp + 64]     
+    cmp ecx, 2              
+    jl .libera_e_default
+
+    mov rcx, 65001          
+    xor rdx, rdx            
+    mov r8, [r14 + 8]       
+    mov r9d, -1             
+
+    mov [rsp + 32], r12     
+    mov dword [rsp + 40], 64
+    mov qword [rsp + 48], 0 
+    mov qword [rsp + 56], 0 
+    call WideCharToMultiByte
+
+    test rax, rax
+    jz .libera_e_default    
+
+    mov rcx, r14
+    call LocalFree          
+
+    mov rax, r12            
+    jmp .fine
+
+.libera_e_default:
+    mov rcx, r14
+    call LocalFree
+.ritorna_default:
+    mov rax, r13            
+
+.fine:
+    add rsp, 72
+    pop r14
+    pop r13
+    pop r12
     pop rbp
     ret
