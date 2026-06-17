@@ -4,9 +4,11 @@ default rel
 global asm_strcat
 global asm_strcatw
 global convert_to_utf16
+global convert_utf16_to_utf8
 global clear_buffer
 global exit
 extern MultiByteToWideChar
+extern WideCharToMultiByte
 extern ExitProcess
 
 section .text
@@ -102,5 +104,40 @@ exit:
     sub rsp, 32
     call ExitProcess
     add rsp, 32
+    pop rbp
+    ret
+
+; convert_utf16_to_utf8(wchar_t* src_utf16, char* dest_utf8, int max_dest_bytes)
+; Riceve: RCX = src_utf16, RDX = dest_utf8, R8 = max_dest_bytes
+convert_utf16_to_utf8:
+    push rbp
+    push r10
+    push r11
+    push r12
+    mov rbp, rsp
+    sub rsp, 80             ; Alloca spazio per gli 8 parametri
+
+    ; Salviamo i parametri in ingresso prima di sovrascriverli
+    mov r10, rcx
+    mov r11, rdx
+    mov r12, r8
+
+    ; Configurazione dei parametri per WideCharToMultiByte
+    mov rcx, 65001          ; 1
+    xor rdx, rdx            ; 2
+    mov r8, r10             ; 3
+    mov r9, -1              ; 4
+
+    mov [rsp + 32], r11     ; 5
+    mov [rsp + 40], r12     ; 6
+    mov qword [rsp + 48], 0 ; 7
+    mov qword [rsp + 56], 0 ; 8
+
+    call WideCharToMultiByte
+
+    add rsp, 80
+    pop r12
+    pop r11
+    pop r10
     pop rbp
     ret
